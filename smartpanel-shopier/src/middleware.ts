@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { isSuperuser } from "@/lib/superusers";
 
 const JWT_SECRET =
   process.env.JWT_SECRET ?? "SMARTPANEL_SUPER_SECRET_KEY_2025";
@@ -75,13 +76,19 @@ export async function middleware(request: NextRequest) {
 
   const claims = auth.claims;
 
+  const email = claims.email?.toLowerCase();
+  const superuser = isSuperuser(email);
+
   if (requiresAdmin) {
-    if (!ADMIN_EMAIL || claims.email?.toLowerCase() !== ADMIN_EMAIL) {
+    if (
+      !superuser &&
+      (!ADMIN_EMAIL || email !== ADMIN_EMAIL)
+    ) {
       return handleForbidden(request, isApiRequest);
     }
   }
 
-  if (requiresActiveSubscription) {
+  if (requiresActiveSubscription && !superuser) {
     const planType = claims.planType ?? "trial";
     const isPaid = claims.isPaid ?? false;
 

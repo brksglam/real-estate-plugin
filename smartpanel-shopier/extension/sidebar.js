@@ -93,12 +93,17 @@ async function handleAnalyze() {
 }
 
 async function resolveTargetTab() {
-  const tabs = await chrome.tabs.query({ lastFocusedWindow: true });
-  const activeSupported = tabs.find((tab) => tab.active && isSupportedListingUrl(tab.url));
-  if (activeSupported) {
-    return activeSupported;
+  const [activeTab] = await chrome.tabs.query({
+    active: true,
+    lastFocusedWindow: true,
+    windowType: "normal",
+  });
+  if (activeTab && isSupportedListingUrl(activeTab.url)) {
+    return activeTab;
   }
-  return tabs.find((tab) => isSupportedListingUrl(tab.url));
+
+  const allTabs = await chrome.tabs.query({ windowType: "normal" });
+  return allTabs.find((tab) => isSupportedListingUrl(tab.url));
 }
 
 function isSupportedListingUrl(url) {

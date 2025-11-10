@@ -51,7 +51,7 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = await resolveBaseUrl();
   const cookieHeader = cookieStore.toString();
 
   const [userRes, listingsRes] = await Promise.all([

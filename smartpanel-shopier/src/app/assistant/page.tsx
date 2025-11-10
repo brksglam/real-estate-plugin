@@ -35,7 +35,7 @@ export default async function AssistantPage() {
     redirect("/login");
   }
 
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = await resolveBaseUrl();
   const cookieHeader = cookieStore.toString();
 
   const [userRes, filtersRes] = await Promise.all([

@@ -52,7 +52,7 @@ export default async function AdminPage() {
     redirect("/login");
   }
 
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = await resolveBaseUrl();
   const cookieHeader = cookieStore.toString();
 
   const response = await fetch(`${baseUrl}/api/admin/metrics`, {

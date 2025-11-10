@@ -7,6 +7,7 @@ import { addRefreshToken } from "@/lib/token-store";
 import { error, success } from "@/lib/api";
 import { setAuthCookies } from "@/lib/cookies";
 import { serializeUser } from "@/lib/serializers";
+import { isSuperuser, SUPERUSER_PLAN_TYPE } from "@/lib/superusers";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,9 +17,10 @@ export async function POST(request: NextRequest) {
       return error("E-posta ve şifre zorunludur.");
     }
 
+    const normalizedEmail = email.toLowerCase();
     await connectDB();
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return error("Geçersiz kimlik bilgileri.", 401);
     }
@@ -28,7 +30,13 @@ export async function POST(request: NextRequest) {
       return error("Geçersiz kimlik bilgileri.", 401);
     }
 
-    if (
+    const superuser = isSuperuser(normalizedEmail);
+
+    if (superuser) {
+      user.isPaid = true;
+      user.planType = SUPERUSER_PLAN_TYPE;
+      await user.save();
+    } else if (
       !user.isPaid &&
       user.trialEndsAt &&
       user.trialEndsAt.getTime() <= Date.now()

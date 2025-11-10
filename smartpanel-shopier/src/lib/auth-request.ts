@@ -5,6 +5,7 @@ import { connectDB } from "./mongoose";
 import { verifyToken } from "./auth";
 import { User, IUser } from "@/models/User";
 import { hasValidRefreshToken } from "./token-store";
+import { isSuperuser } from "./superusers";
 
 interface AuthSuccess {
   user: IUser;
@@ -96,6 +97,10 @@ async function findUser(id: string) {
 }
 
 function isTrialExpired(user: IUser) {
+  if (isSuperuser(user.email)) {
+    return false;
+  }
+
   if (user.isPaid) {
     return false;
   }

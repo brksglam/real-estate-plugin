@@ -33,7 +33,7 @@ export default async function ListingsPage() {
     redirect("/login");
   }
 
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = await resolveBaseUrl();
   const cookieHeader = cookieStore.toString();
 
   const [listingsRes, userRes] = await Promise.all([

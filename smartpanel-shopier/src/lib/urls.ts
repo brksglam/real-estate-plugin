@@ -1,13 +1,13 @@
 import { headers } from "next/headers";
 
-export function resolveBaseUrl() {
+export async function resolveBaseUrl() {
   if (process.env.NEXT_PUBLIC_APP_URL) {
     return process.env.NEXT_PUBLIC_APP_URL;
   }
 
   let headersList: Headers | null = null;
   try {
-    headersList = headers();
+    headersList = await headers();
   } catch {
     headersList = null;
   }

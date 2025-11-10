@@ -21,7 +21,7 @@ export default async function TeamPage() {
     redirect("/login");
   }
 
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = await resolveBaseUrl();
   const cookieHeader = cookieStore.toString();
 
   const response = await fetch(`${baseUrl}/api/team`, {

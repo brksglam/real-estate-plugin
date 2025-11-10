@@ -6,11 +6,28 @@
   "permissions": ["storage", "activeTab", "scripting", "sidePanel"],
   "host_permissions": [
     "https://smartpanel.app/*",
-    "http://localhost:3000/*",
+    "https://*.smartpanel.app/*",
+    "http://localhost/*",
+    "https://localhost/*",
+    "http://*/sidepanel*",
+    "https://*/sidepanel*",
     "https://www.sahibinden.com/*",
     "https://www.hepsiemlak.com/*"
   ],
   "content_scripts": [
+    {
+      "matches": [
+        "https://smartpanel.app/*",
+        "https://*.smartpanel.app/*",
+        "http://localhost/*",
+        "https://localhost/*",
+        "http://*/sidepanel*",
+        "https://*/sidepanel*"
+      ],
+      "include_globs": ["*://*/sidepanel*"],
+      "js": ["setup-bridge.js"],
+      "run_at": "document_start"
+    },
     {
       "matches": [
         "https://www.sahibinden.com/*",
