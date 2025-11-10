@@ -1,16 +1,14 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import os from "node:os";
+import path from "node:path";
 
-import { chromium, expect, test, Route, Response } from "@playwright/test";
+import { chromium, expect, test, Route } from "@playwright/test";
 
 const EXTENSION_PATH = path.resolve(__dirname, "../../extension");
-const LISTING_URL =
-  "https://www.sahibinden.com/ilan/emlak-konut-satilik-sahibinden-acil-satilik-1275593439/detay";
 
-test.describe("SmartPanel Chrome Extension & Assistant E2E", () => {
-  test("should import listing via extension and respect FSBO filters in assistant", async () => {
-    const userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), "smartpanel-e2e-"));
+test.describe("SmartPanel Chrome Sidepanel", () => {
+  test("analyses listing DOM and pushes results to SmartPanel API", async () => {
+    const userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), "smartpanel-sidepanel-"));
 
     const context = await chromium.launchPersistentContext(userDataDir, {
       headless: false,
@@ -19,25 +17,6 @@ test.describe("SmartPanel Chrome Extension & Assistant E2E", () => {
         `--load-extension=${EXTENSION_PATH}`,
         "--allow-insecure-localhost",
       ],
-    });
-
-    let importRequestPayload: Record<string, unknown> | null = null;
-    await context.route("https://smartpanel.app/api/sidepanel/import", async (route: Route) => {
-      const request = route.request();
-      const payload = request.postDataJSON() as Record<string, unknown>;
-      importRequestPayload = payload;
-
-      expect.soft(payload.title).toBeTruthy();
-      expect.soft(payload.price).toBeTruthy();
-      expect.soft(payload.location).toBeTruthy();
-      expect.soft(payload.description).toBeTruthy();
-      expect.soft(payload.sourceUrl).toBeTruthy();
-
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ status: "success" }),
-      });
     });
 
     let serviceWorker = context.serviceWorkers()[0];
@@ -57,165 +36,91 @@ test.describe("SmartPanel Chrome Extension & Assistant E2E", () => {
 
     const extensionId = new URL(serviceWorker.url()).host;
 
-    const extensionPopup = await context.newPage();
-    await extensionPopup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await extensionPopup.getByLabel("SmartPanel Token").fill("TEST_TOKEN");
-    await extensionPopup.getByRole("button", { name: "Token'ı Kaydet" }).click();
+    const apiSpy: { payload?: Record<string, unknown> } = {};
+    await context.route("https://smartpanel.app/api/sidepanel/analyze", async (route: Route) => {
+      apiSpy.payload = route.request().postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "success" }),
+      });
+    });
 
     const listingPage = await context.newPage();
-    await listingPage.goto(LISTING_URL, { waitUntil: "domcontentloaded" });
+    await listingPage.goto("https://www.sahibinden.com/", { waitUntil: "domcontentloaded" });
 
-    const title = (await listingPage.locator("h1").first().textContent())?.trim();
-    expect(title, "Başlık DOM'dan okunmalı").toBeTruthy();
-    const price = (
-      await listingPage.locator('[class*="price"]').first().textContent()
-    )?.trim();
-    expect(price, "Fiyat DOM'dan okunmalı").toBeTruthy();
-    const location = (
-      await listingPage.locator('[class*="location"]').first().textContent()
-    )?.trim();
-    expect(location, "Lokasyon DOM'dan okunmalı").toBeTruthy();
-    const description =
-      (
-        await listingPage.locator('[class*="description"]').first().textContent()
-      )?.trim() ??
-      (
-        await listingPage.locator('meta[name="description"]').getAttribute("content")
-      )?.trim();
-    expect(description, "Açıklama DOM'dan okunmalı").toBeTruthy();
-
-    const importResponsePromise = context.waitForEvent("response", (response: Response) =>
-      response.url().includes("/api/sidepanel/import")
-    );
-
-    await extensionPopup.bringToFront();
-    await extensionPopup.getByRole("button", { name: "İlanı Kaydet" }).click();
-
-    const importResponse = await importResponsePromise;
-    expect(importResponse.status(), "Sidepanel import response 200 olmalı").toBe(200);
-    expect(importRequestPayload, "Import isteği postData içermeli").not.toBeNull();
-
-    await context.route("http://localhost:3000/api/saved-filters", async (route: Route) => {
-      const method = route.request().method();
-      if (method === "GET") {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ status: "success", data: { filters: [] } }),
-        });
-      } else {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            status: "success",
-            data: {
-              filter: {
-                id: "mock-filter",
-                name: "Mock",
-                query: "mock",
-                filters: {},
-                createdAt: new Date().toISOString(),
-              },
-            },
-          }),
-        });
-      }
+    await listingPage.evaluate(() => {
+      document.body.innerHTML = `
+        <main data-testid="searchResults">
+          <article data-id="1001">
+            <a data-testid="title" href="https://www.sahibinden.com/ilan/1001">Ankara Çankaya 3+1</a>
+            <span data-testid="price">5.750.000 TL</span>
+            <span class="location">Ankara / Çankaya</span>
+            <p data-testid="description">Emlakçılar aramasın. Sahibinden satılık daire.</p>
+            <span data-owner-name="Mehmet">Mehmet Yılmaz</span>
+            <a href="tel:05001112233">Ara</a>
+          </article>
+          <article data-id="1002">
+            <a data-testid="title" href="https://www.sahibinden.com/ilan/1002">Etimesgut'ta Geniş Daire</a>
+            <span data-testid="price">6.200.000 TL</span>
+            <span class="location">Ankara / Etimesgut</span>
+            <p data-testid="description">Yatırımlık fırsat daire.</p>
+            <span data-owner-name="Ali">Ali Kaya</span>
+            <a href="tel:05002223344">Ara</a>
+          </article>
+          <article data-id="1003">
+            <a data-testid="title" href="https://www.sahibinden.com/ilan/1003">Ankara Yenimahalle 4+1</a>
+            <span data-testid="price">7.500.000 TL</span>
+            <span class="location">Ankara / Yenimahalle</span>
+            <p data-testid="description">Geniş ailelere uygun.</p>
+            <span data-owner-name="Ayşe">Ayşe Demir</span>
+          </article>
+        </main>
+      `;
     });
 
-    type AssistantQueryPayload = {
-      query?: string;
-      filter?: { exclude_fsbo?: boolean };
-    };
+    const sidepanelPage = await context.newPage();
+    await sidepanelPage.goto(`chrome-extension://${extensionId}/sidebar.html`);
 
-    const assistantQuerySpy: { payload?: AssistantQueryPayload } = {};
-    await context.route("http://localhost:3000/api/analyze/query", async (route: Route) => {
-      const request = route.request();
-      const body = request.postDataJSON() as AssistantQueryPayload;
-      assistantQuerySpy.payload = body;
+    await sidepanelPage.locator("#option-save").check();
+    await sidepanelPage.locator("#option-fsbo").check();
 
-      expect.soft(body.query ?? "").toContain("emlakçı aramasın");
+    await sidepanelPage.locator("#analyze").click();
 
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          status: "success",
-          data: {
-            query: body.query,
-            filters: { exclude_fsbo: true },
-            metrics: {
-              total: 2,
-              excluded: 1,
-              avgPrice: 4750000,
-              topLocations: ["İstanbul / Pendik"],
-              fsboRate: 0,
-              suspicious: [],
-              keywords: { ars: 3 },
-            },
-            listings: [
-              {
-                id: "listing-1",
-                title: "Pendik'te Yatırımlık Arsa",
-                price: 4800000,
-                location: "İstanbul / Pendik",
-                sourceUrl: "https://smartpanel.app/listing/1",
-                fsbo: false,
-              },
-            ],
-            recommendation: {
-              insight: "Örnek içgörü",
-              recommendation: "Örnek öneri",
-              actions: ["CSV olarak indir"],
-            },
-          },
-        }),
-      });
+    await expect(sidepanelPage.locator("#status")).toHaveText(/ilan analiz edildi/i, {
+      timeout: 10_000,
     });
 
-    await context.route("http://localhost:3000/api/actions/recommend", async (route: Route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          status: "success",
-          data: {
-            recommendation: {
-              insight: "Mock insight",
-              recommendation: "Mock action",
-              actions: ["Mock step"],
-            },
-          },
-        }),
-      });
+    const listings = sidepanelPage.locator("#results .listing");
+    await expect(listings).toHaveCount(3);
+    await expect(listings.nth(0)).toContainText("Ankara Çankaya 3+1");
+    await expect(listings.nth(0)).toContainText("Emlakçı aramasın");
+    await expect(listings.nth(0)).toContainText("05001112233");
+
+    const metrics = sidepanelPage.locator("#metrics .metric");
+    await expect(metrics).toHaveCount(7);
+    await expect(metrics.nth(4)).toContainText(/Std Sapma/i);
+    await expect(metrics.nth(5)).toContainText(/FSBO/i);
+    await expect(metrics.nth(6)).toContainText(/Fırsat/i);
+
+    expect(apiSpy.payload, "API isteği gönderilmelidir").toBeDefined();
+    const payload = apiSpy.payload as { listings?: unknown[]; stats?: { total?: number } };
+    expect(payload.listings).toBeDefined();
+    expect(Array.isArray(payload.listings)).toBe(true);
+    expect((payload.listings as unknown[]).length).toBeGreaterThan(0);
+    expect(payload.stats?.total).toBe(3);
+
+    await listingPage.waitForFunction(() => {
+      const badges = document.querySelectorAll(".smartpanel-overlay-badge");
+      return badges.length >= 2 && Array.from(badges).some((badge) => /Emlakçı aramasın/i.test(badge.textContent || ""));
     });
 
-    const assistantPage = await context.newPage();
-    await assistantPage.goto("http://localhost:3000/assistant", {
-      waitUntil: "domcontentloaded",
+    await listingPage.waitForFunction(() => {
+      const highlighted = document.querySelectorAll(".smartpanel-highlighted");
+      return highlighted.length >= 1;
     });
-
-    await assistantPage.getByPlaceholder("Örn. 'Ankara'da 10 milyon altı arsaları getir'").fill(
-      "emlakçı aramasın ilanlarını ele"
-    );
-    await assistantPage.getByRole("button", { name: "Sorgula" }).click();
-
-    await expect
-      .poll(() => assistantQuerySpy.payload, { message: "Asistan sorgusu gönderilmeli" })
-      .not.toBeUndefined();
-    expect(assistantQuerySpy.payload?.filter?.exclude_fsbo ?? true).toBeTruthy();
-
-    await expect(
-      assistantPage.locator("span", { hasText: "FSBO" })
-    ).toHaveCount(0, { timeout: 10_000 });
-
-    const recommendationCard = assistantPage.locator("text=SmartPanel Önerisi");
-    await expect(recommendationCard).toBeVisible();
-
-    console.log("✅ SmartPanel E2E Passed");
 
     await context.close();
     await fs.rm(userDataDir, { recursive: true, force: true });
   });
 });
-
