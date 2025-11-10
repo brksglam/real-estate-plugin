@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartPanel PRO</title>
+    <style>
+      body {
+        width: 340px;
+        margin: 0;
+        padding: 16px;
+        font-family: "Segoe UI", Tahoma, sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+
+      p {
+        margin: 0 0 16px;
+        font-size: 12px;
+        color: #94a3b8;
+      }
+
+      label {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 6px;
+        color: #cbd5f5;
+      }
+
+      input, textarea {
+        width: 100%;
+        border-radius: 8px;
+        border: 1px solid #1e293b;
+        background: #0b1220;
+        color: #e2e8f0;
+        padding: 8px;
+        font-size: 13px;
+        box-sizing: border-box;
+      }
+
+      input:focus, textarea:focus {
+        outline: none;
+        border-color: #34d399;
+        box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25);
+      }
+
+      button {
+        width: 100%;
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: none;
+        font-weight: 600;
+        cursor: pointer;
+        background: #10b981;
+        color: #022c22;
+      }
+
+      button.secondary {
+        background: #1e293b;
+        color: #e2e8f0;
+      }
+
+      button:disabled {
+        background: #1e293b;
+        color: #64748b;
+        cursor: not-allowed;
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .row > div {
+        flex: 1;
+      }
+
+      .message {
+        margin-top: 12px;
+        padding: 10px;
+        border-radius: 8px;
+        font-size: 12px;
+      }
+
+      .message--success {
+        background: rgba(16, 185, 129, 0.15);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.25);
+      }
+
+      .message--error {
+        background: rgba(239, 68, 68, 0.15);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.25);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SmartPanel PRO</h1>
+    <p>Filtre URL’sini gönder, SaaS panelinde 2 dakika içinde raporunu hazırla.</p>
+
+    <label for="apiBase">SmartPanel API URL</label>
+    <input id="apiBase" type="url" placeholder="https://localhost:3000" />
+
+    <label for="token" style="margin-top:12px;">Erişim Tokenı (JWT)</label>
+    <textarea id="token" placeholder="SmartPanel hesabının tokenını yapıştır"></textarea>
+    <button id="save" class="secondary">Ayarları Kaydet</button>
+
+    <label for="filterUrl" style="margin-top:12px;">Filtre URL</label>
+    <textarea id="filterUrl" placeholder="https://www.sahibinden.com/..." rows="3"></textarea>
+    <button id="analyze">Analiz Et</button>
+
+    <div id="message" class="message" hidden></div>
+
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>
